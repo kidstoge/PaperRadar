@@ -1,0 +1,24 @@
+# 本地环境与缓存
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.review-*/
+.DS_Store
+Thumbs.db
+
+# 密钥与本地配置
+.env
+
+# 运行数据（数据库、登录凭证、API Key、缓存、生成日报与下载资料）
+data/
+library/
+digests/
+logs/
+
+# 构建产物
+build/
+dist/
+PaperRadar.exe
+PaperRadar.old.exe
+*.spec

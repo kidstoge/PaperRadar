@@ -1,0 +1,279 @@
+{% extends "base.html" %}
+{% block title %}发现公众号 · PaperRadar{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <span class="section-kicker">DISCOVER</span>
+    <h1>搜索公众号并添加追踪</h1>
+    <p class="page-sub">
+      两个来源一起搜：微信读书可以按名称搜索任意公众号（需要先扫码登录），公开 RSS 目录已收录 {{ catalog_meta.count }} 个公众号，无需登录即可添加。
+    </p>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-ghost" href="{{ url_for('sources') }}">管理已有订阅源</a>
+  </div>
+</div>
+
+{% if not login_info %}
+<div class="callout callout-warn">
+  <div>
+    <strong>微信读书尚未登录</strong>
+    <p>你仍然可以搜索下面的公开 RSS 目录；要搜索你自己关注的任意公众号，需要先扫描微信读书二维码。</p>
+  </div>
+  <a class="btn btn-small btn-primary" href="{{ url_for('wechat_page') }}">去扫码</a>
+</div>
+{% endif %}
+
+<form class="discover-search" id="discoverForm" autocomplete="off">
+  <div class="discover-search-box">
+    <span class="search-icon" aria-hidden="true">⌕</span>
+    <input type="search" id="discoverQuery" name="q" placeholder="输入公众号名称，例如：机器之心、OpenFPGA、3D视觉工坊" aria-label="搜索公众号">
+  </div>
+  <button class="btn btn-primary" id="discoverSubmit" type="submit">搜索公众号</button>
+</form>
+<p class="run-hint">支持部分名称匹配；找到后选择分类并点击“添加追踪”。新添加的公众号会自动进入下一次更新。</p>
+
+<div id="searchStatus" class="search-status" hidden></div>
+
+<section class="result-section" id="wereadSection" hidden>
+  <div class="result-section-head">
+    <div>
+      <span class="section-kicker">WECHAT READING</span>
+      <h2>微信读书 · 按名称搜索</h2>
+    </div>
+    <span class="feed-count" id="wereadCount"></span>
+  </div>
+  <div class="callout callout-warn" id="wereadError" hidden></div>
+  <div class="result-list" id="wereadResults"></div>
+</section>
+
+<section class="result-section" id="catalogSection" hidden>
+  <div class="result-section-head">
+    <div>
+      <span class="section-kicker">PUBLIC RSS CATALOG</span>
+      <h2>公开 RSS 目录</h2>
+    </div>
+    <span class="feed-count" id="catalogCount"></span>
+  </div>
+  <div class="result-list" id="catalogResults"></div>
+</section>
+
+<section class="panel discover-help">
+  <div>
+    <h2>没有搜到想要的公众号？</h2>
+    <p class="hint">公开目录没有收录、微信读书也搜不到时，可以粘贴这个公众号任意一篇文章的链接，在“订阅源”里完成绑定；或者手动填写 RSS 地址。</p>
+  </div>
+  <a class="btn btn-ghost" href="{{ url_for('sources') }}">去订阅源手动添加</a>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const CATEGORY_ORDER = {{ category_order|tojson }};
+  const CATEGORY_LABELS = {{ category_labels|tojson }};
+  const WECHAT_URL = {{ url_for('wechat_page')|tojson }};
+  const form = document.getElementById('discoverForm');
+  const input = document.getElementById('discoverQuery');
+  const submit = document.getElementById('discoverSubmit');
+  const statusEl = document.getElementById('searchStatus');
+  const sections = {
+    weread: document.getElementById('wereadSection'),
+    catalog: document.getElementById('catalogSection'),
+  };
+  const lists = {
+    weread: document.getElementById('wereadResults'),
+    catalog: document.getElementById('catalogResults'),
+  };
+  const counts = {
+    weread: document.getElementById('wereadCount'),
+    catalog: document.getElementById('catalogCount'),
+  };
+  const wechatErrorBox = document.getElementById('wereadError');
+  let current = { weread: [], catalog: [] };
+
+  function esc(value) {
+    return String(value == null ? '' : value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function categoryOptions() {
+    return CATEGORY_ORDER.map(function (key) {
+      return '<option value="' + esc(key) + '">' + esc(CATEGORY_LABELS[key] || key) + '</option>';
+    }).join('');
+  }
+
+  function showStatus(message, isError) {
+    statusEl.hidden = !message;
+    statusEl.textContent = message || '';
+    statusEl.classList.toggle('error', Boolean(isError));
+  }
+
+  function renderResults(data) {
+    current = { weread: data.weread || [], catalog: data.catalog || [] };
+    const query = (data.query || '').trim();
+    if (!query) {
+      sections.weread.hidden = true;
+      sections.catalog.hidden = true;
+      showStatus('', false);
+      return;
+    }
+    // 微信读书
+    sections.weread.hidden = false;
+    counts.weread.textContent = current.weread.length ? (current.weread.length + ' 个结果') : '';
+    if (data.weread_error) {
+      wechatErrorBox.hidden = false;
+      wechatErrorBox.innerHTML =
+        '<div><strong>微信读书搜索不可用</strong><p>' + esc(data.weread_error) + '</p></div>' +
+        '<a class="btn btn-small btn-primary" href="' + esc(WECHAT_URL) + '">去扫码登录</a>';
+    } else {
+      wechatErrorBox.hidden = true;
+      wechatErrorBox.innerHTML = '';
+    }
+    lists.weread.innerHTML = current.weread.length ? current.weread.map(function (item, index) {
+      return resultCard(item, 'weread', index, item.book_id || '', item.intro || '');
+    }).join('') : (data.weread_error ? '' : '<div class="result-empty">微信读书中没有找到匹配的公众号。</div>');
+
+    // 公开 RSS 目录
+    sections.catalog.hidden = false;
+    counts.catalog.textContent = current.catalog.length ? (current.catalog.length + ' 个结果') : '';
+    lists.catalog.innerHTML = current.catalog.length ? current.catalog.map(function (item, index) {
+      return resultCard(item, 'catalog', index, item.feed_url || '', '');
+    }).join('') : '<div class="result-empty">公开 RSS 目录中没有找到匹配项。</div>';
+  }
+
+  function resultCard(item, source, index, meta, intro) {
+    const tracked = Boolean(item.tracked);
+    const sourceLabel = source === 'weread' ? '微信读书' : '公开 RSS';
+    if (!intro && source === 'catalog') {
+      intro = '公开 RSS 订阅源，可直接添加追踪。';
+    }
+    if (source === 'weread' && !intro) {
+      intro = 'MP_WXS 公众号';
+    }
+    return '' +
+      '<article class="result-card' + (tracked ? ' tracked' : '') + '" data-source="' + source + '" data-index="' + index + '">' +
+        '<div class="result-main">' +
+          '<div class="result-title-line">' +
+            '<strong>' + esc(item.name || '') + '</strong>' +
+            '<span class="source-badge ' + source + '">' + esc(sourceLabel) + '</span>' +
+            (tracked ? '<span class="tracked-badge">已追踪</span>' : '') +
+          '</div>' +
+          (intro ? '<p class="result-intro">' + esc(intro) + '</p>' : '') +
+          (meta ? '<p class="result-meta">' + esc(meta) + '</p>' : '') +
+        '</div>' +
+        '<div class="result-side">' +
+          '<select class="mini-select" aria-label="分类" ' + (tracked ? 'disabled' : '') + '>' + categoryOptions() + '</select>' +
+          '<button class="btn btn-small btn-primary" type="button" data-action="add" ' + (tracked ? 'disabled' : '') + '>' +
+            (tracked ? '已追踪' : '添加追踪') +
+          '</button>' +
+        '</div>' +
+      '</article>';
+  }
+
+  async function search(query) {
+    const q = query.trim();
+    if (!q) {
+      input.focus();
+      return;
+    }
+    submit.disabled = true;
+    submit.textContent = '搜索中…';
+    showStatus('正在搜索微信读书和公开 RSS 目录…', false);
+    try {
+      const response = await fetch('/api/accounts/search?q=' + encodeURIComponent(q), {
+        headers: { 'Accept': 'application/json' }
+      });
+      const data = await response.json();
+      if (!response.ok || !data.ok) {
+        throw new Error(data.error || '搜索失败');
+      }
+      renderResults(data);
+      if (!data.catalog.length && !data.weread.length) {
+        showStatus('没有找到匹配的公众号。可以换个关键词，或到“订阅源”用文章链接绑定。', false);
+      } else {
+        showStatus('', false);
+      }
+    } catch (error) {
+      sections.weread.hidden = true;
+      sections.catalog.hidden = true;
+      showStatus('搜索失败：' + error.message, true);
+    } finally {
+      submit.disabled = false;
+      submit.textContent = '搜索公众号';
+    }
+  }
+
+  form.addEventListener('submit', function (event) {
+    event.preventDefault();
+    search(input.value);
+  });
+
+  lists.weread.addEventListener('click', handleAddClick);
+  lists.catalog.addEventListener('click', handleAddClick);
+
+  async function handleAddClick(event) {
+    const button = event.target.closest('[data-action="add"]');
+    if (!button) return;
+    const card = button.closest('.result-card');
+    if (!card) return;
+    const source = card.dataset.source;
+    const index = Number(card.dataset.index);
+    const item = current[source] && current[source][index];
+    if (!item) return;
+    const select = card.querySelector('.mini-select');
+    const category = select ? select.value : 'ai';
+    button.disabled = true;
+    button.textContent = '添加中…';
+    try {
+      const payload = {
+        name: item.name,
+        category: category,
+        provider: source === 'weread' ? 'weread' : 'rss',
+        feed_url: item.feed_url || '',
+        weread_book_id: item.book_id || ''
+      };
+      const response = await postLocal('/api/accounts/add', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await response.json();
+      if (!response.ok || !data.ok) {
+        throw new Error(data.error || '添加失败');
+      }
+      item.tracked = true;
+      card.classList.add('tracked');
+      button.textContent = '已追踪';
+      button.disabled = true;
+      if (select) select.disabled = true;
+      const titleLine = card.querySelector('.result-title-line');
+      if (titleLine && !titleLine.querySelector('.tracked-badge')) {
+        const badge = document.createElement('span');
+        badge.className = 'tracked-badge';
+        badge.textContent = '已追踪';
+        titleLine.appendChild(badge);
+      }
+      showStatus(data.message || ('已添加：' + item.name), false);
+    } catch (error) {
+      button.disabled = false;
+      button.textContent = '添加追踪';
+      showStatus('添加失败：' + error.message, true);
+    }
+  }
+
+  const params = new URLSearchParams(window.location.search);
+  const initialQuery = params.get('q') || '';
+  if (initialQuery) {
+    input.value = initialQuery;
+    search(initialQuery);
+  } else {
+    input.focus();
+  }
+})();
+</script>
+{% endblock %}

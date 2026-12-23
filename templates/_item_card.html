@@ -1,0 +1,67 @@
+{% from "_profile.html" import profile %}
+<article data-article="{{ item.uid }}" class="item-card" style="--accent: {{ {'ai': '#2563eb', 'embedded': '#0d9488', 'fpga': '#c026d3'}.get(item.category, '#475467') }};">
+  <div class="item-top">
+    <span class="source-pill">{{ item.source_name }}</span>
+    {{ profile(item.source_name, item.profile_url) }}
+    <span class="meta-pill">{{ item.category_short }}</span>
+    {% if item.published_display %}<span class="item-date">{{ item.published_display }}</span>{% endif %}
+    {% if item.top_venue %}<span class="venue-pill">{{ item.top_venue }}</span>{% endif %}
+    <span class="score-pill">匹配度 {{ "%.1f"|format(item.score) }}</span>
+    {% if item.paper_count %}<span class="meta-pill">论文 {{ item.paper_count }}</span>{% endif %}
+    {% if item.repo_count %}<span class="meta-pill">项目 {{ item.repo_count }}</span>{% endif %}
+  </div>
+  <h3 class="item-title">
+    <a href="{{ item.detail_url }}">{{ item.title }}</a>
+  </h3>
+  <p class="item-summary">{{ item.summary }}</p>
+  {% if item.tags %}
+  <div class="tags">
+    {% for tag in item.tags %}
+    <span class="tag{% if tag == item.top_venue %} venue{% endif %}">{{ tag }}</span>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% if item.resources %}
+  <div class="resource-list">
+    {% for resource in item.resources %}
+    <div class="resource-row">
+      <div class="resource-head">
+        <span class="resource-kind kind-{{ resource.kind }}">{{ resource.kind_label }}</span>
+        <span class="resource-title">{{ resource.title }}</span>
+        {% if resource.details %}<span class="resource-details">{{ resource.details }}</span>{% endif %}
+      </div>
+      <div class="resource-links">
+        {% if resource.file_status %}<span class="meta-pill">{{ resource.file_status }}</span>{% endif %}
+        {% if resource.reader_url %}
+        <button type="button" class="rlink reader-link" data-pdf-reader data-pdf-src="{{ resource.reader_url }}" data-pdf-title="{{ resource.title }}">右侧阅读 PDF</button>
+        {% endif %}
+        {% for link in resource.links %}
+        <a class="rlink{% if link.local %} local{% endif %}" href="{{ link.href }}"{% if not link.local %} target="_blank" rel="noopener noreferrer"{% elif link.label == '本地 PDF' %} data-open-local-pdf data-local-path="{{ link.path }}" title="用本地 PDF 阅读工具（如 WPS）打开"{% endif %}>{{ link.label }}</a>
+        {% endfor %}
+      </div>
+      {% if resource.summary %}
+      <p class="resource-summary">{{ resource.summary }}</p>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <div class="item-actions">
+    {% if item.url %}
+    <a class="btn btn-small btn-primary" href="{{ item.url }}" target="_blank" rel="noopener noreferrer">打开公众号原文</a>
+    {% endif %}
+    <a class="btn btn-small btn-ghost" href="{{ item.detail_url }}">查看详情</a>
+    {% if item.local_article_link %}
+    <a class="text-link" href="{{ item.local_article_link }}">本地正文快照</a>
+    {% endif %}
+    <span class="summary-source">
+      {% if item.summary_source == 'ai' %}
+        <span class="ai-badge">AI 摘要</span>
+      {% else %}
+        本地摘要
+      {% endif %}
+    </span>
+  </div>
+</article>

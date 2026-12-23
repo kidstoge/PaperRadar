@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% block title %}API 设置 · PaperRadar{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <span class="section-kicker">INTEGRATIONS</span>
+    <h1>API 设置</h1>
+    <p class="page-sub">大模型按标题区分论文、开源项目和拓展阅读，并根据正文生成中文摘要。未启用时使用本地规则。</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-ghost" href="{{ url_for('index') }}">返回日报</a>
+  </div>
+</div>
+
+<section class="status-banner {% if status.ready %}is-ready{% else %}is-empty{% endif %}">
+  <div class="status-main">
+    <span class="status-dot {% if status.ready %}ok{% else %}off{% endif %}"></span>
+    <div>
+      <strong>
+        {% if status.ready %}大模型分类与摘要已就绪{% elif status.enabled %}已启用，但缺少可用配置{% else %}大模型分类与摘要未启用{% endif %}
+      </strong>
+      <p>
+        {% if status.protocol_label %}{{ status.protocol_label }} · {{ status.model or '未填写模型' }}{% endif %}
+        {% if status.has_key %} · Key 已配置（{{ status.key_source }}）{% elif status.protocol == 'ollama' %} · 本地 Ollama 无需 Key{% else %} · 尚未配置 API Key{% endif %}
+      </p>
+    </div>
+  </div>
+  <div class="status-side">每次运行最多调用 {{ status.max_calls_per_run }} 次</div>
+</section>
+
+<section class="panel settings-panel">
+  <form method="post" action="{{ url_for('api_settings') }}" class="settings-form">
+    <div class="form-grid">
+      <label class="field field-switch field-wide">
+        <input type="checkbox" name="enabled" value="1" {% if status.enabled %}checked{% endif %}>
+        <span>
+          <strong>启用大模型分类与摘要</strong>
+          <small>分类请求只发送精选文章的标题，每批最多 20 条。摘要请求会另行发送文章内容。</small>
+        </span>
+      </label>
+      <label class="field">
+        <span>接口协议</span>
+        <select name="protocol" id="protocolSelect">
+          {% for key, label in status.protocols.items() %}
+          <option value="{{ key }}" {% if status.protocol == key %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label class="field">
+        <span>模型</span>
+        <input type="text" name="model" id="modelInput" value="{{ status.model }}" placeholder="deepseek-chat">
+      </label>
+      <label class="field field-wide">
+        <span>API Base URL</span>
+        <input type="url" name="base_url" id="baseUrlInput" value="{{ status.base_url }}" placeholder="https://api.deepseek.com">
+      </label>
+      <label class="field field-wide">
+        <span>API Key</span>
+        <input type="password" name="api_key" id="apiKeyInput" placeholder="{% if status.has_key %}同一服务留空保留原 Key{% else %}粘贴你的 API Key{% endif %}" autocomplete="new-password">
+      </label>
+      <label class="field">
+        <span>Key 环境变量名（可选）</span>
+        <input type="text" name="api_key_env" id="apiKeyEnvInput" value="{{ status.api_key_env }}" placeholder="DEEPSEEK_API_KEY">
+        <small class="field-hint">不想把 Key 写进本机文件时，可设置环境变量后在这里填写变量名。</small>
+      </label>
+      <label class="field">
+        <span>超时（秒）</span>
+        <input type="number" name="timeout_seconds" min="10" max="300" value="{{ status.timeout_seconds }}">
+      </label>
+      <label class="field">
+        <span>每次运行最多调用次数</span>
+        <input type="number" name="max_calls_per_run" min="0" max="200" value="{{ status.max_calls_per_run }}">
+        <small class="field-hint">优先分类，剩余次数用于摘要。填 0 暂停两项自动调用，手动测试仍可用。</small>
+      </label>
+      <label class="field">
+        <span>温度</span>
+        <input type="number" name="temperature" min="0" max="2" step="0.1" value="{{ status.temperature }}">
+      </label>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit">保存设置</button>
+      {% if status.has_key %}
+      <label class="checkbox-inline"><input type="checkbox" name="clear_key" value="1"> 清除本地保存的 Key</label>
+      {% endif %}
+      <span class="hint">切换地址或协议时请填写新 Key 或清除旧 Key。原环境变量不会自动沿用。设置仅保存在本机。</span>
+    </div>
+  </form>
+</section>
+
+<section class="panel test-panel">
+  <div>
+    <h2>测试连接</h2>
+    <p class="hint">先保存设置，再点击右侧按钮。测试会真实调用一次配置的接口，可能产生极少量 token 消耗。</p>
+  </div>
+  <form method="post" action="{{ url_for('api_settings_test') }}">
+    <button class="btn btn-ghost" type="submit" {% if not status.ready %}disabled{% endif %}>测试已保存的配置</button>
+  </form>
+</section>
+
+<section class="panel protocol-panel">
+  <h2>支持的接口协议</h2>
+  <div class="protocol-grid">
+    {% for key, label in status.protocols.items() %}
+    <div class="protocol-card">
+      <strong>{{ label }}</strong>
+      <p>{{ status.examples.get(key, '') }}</p>
+    </div>
+    {% endfor %}
+  </div>
+  <p class="hint">当前默认推荐 DeepSeek：接口协议选“OpenAI 兼容接口”，Base URL 填 <code>https://api.deepseek.com</code>，模型填 <code>deepseek-chat</code>。如果要在网页中粘贴 Key，请只在本机操作，不要把 Key 发到聊天里。</p>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  const select = document.getElementById('protocolSelect');
+  const baseUrl = document.getElementById('baseUrlInput');
+  const model = document.getElementById('modelInput');
+  const keyEnv = document.getElementById('apiKeyEnvInput');
+  const defaults = {{ status.defaults|tojson }};
+  if (!select) return;
+  select.addEventListener('change', function () {
+    const d = defaults[select.value];
+    if (!d) return;
+    if (baseUrl && d.base_url) baseUrl.value = d.base_url;
+    if (model && d.model) model.value = d.model;
+    if (keyEnv && typeof d.api_key_env !== 'undefined') keyEnv.value = d.api_key_env;
+  });
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,6 @@
+{% macro profile(name, url) -%}
+  {% if url %}
+    <a class="text-link profile-link" href="{{ url }}" target="_blank" rel="noopener noreferrer"
+       data-profile-name="{{ name }}" data-profile-qr="{{ url|profile_qr }}" aria-haspopup="dialog">公众号主页 ↗</a>
+  {% endif %}
+{%- endmacro %}

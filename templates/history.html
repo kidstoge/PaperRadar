@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}历史日报 · PaperRadar{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <span class="section-kicker">ARCHIVE</span>
+    <h1>历史日报</h1>
+    <p class="page-sub">打开任意一期日报，可阅读推荐内容，也可展开「本期全部文章」查看当天收录的所有文章。</p>
+  </div>
+</div>
+
+{% if dates %}
+<div class="history-list">
+  {% for row in dates %}
+  <article class="history-row">
+    <div class="history-date">
+      <span class="history-day">{{ row.digest_date[8:10] }}</span>
+      <span class="history-year">{{ row.digest_date[0:7] }}</span>
+    </div>
+    <div class="history-main">
+      <h2>{{ row.digest_date }} 日报</h2>
+      <p>已收录 {{ row.total }} 篇 · 去重前入选 {{ row.qualified }} 篇</p>
+    </div>
+    <div class="history-actions">
+      <a class="btn btn-small btn-primary" href="{{ url_for('index') }}?date={{ row.digest_date }}">打开日报</a>
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<div class="empty-state">
+  <div class="empty-art">∅</div>
+  <strong>还没有日报</strong>
+  <p>在首页点击“立即更新”后，这里会出现按日期归档的日报。</p>
+</div>
+{% endif %}
+{% endblock %}

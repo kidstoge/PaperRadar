@@ -1,0 +1,18 @@
+# 统一换行符：仓库内保存 LF，检出时按平台自动转换
+* text=auto
+
+# Windows 脚本保持 CRLF
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+
+# 二进制文件不做换行符转换
+*.png binary
+*.ico binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.exe binary
+*.pdf binary
+*.pfb binary
+*.ttf binary
+*.bcmap binary

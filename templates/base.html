@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}PaperRadar{% endblock %}</title>
+  <link rel="icon" href="{{ url_for('static', filename='icon.png') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+</head>
+<body class="app-body">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="{{ url_for('index') }}" aria-label="PaperRadar 首页">
+        <img src="{{ url_for('static', filename='icon.png') }}" alt="" class="brand-icon">
+        <span class="brand-text">
+          <strong>PaperRadar</strong>
+          <small>AI · 嵌入式 · FPGA</small>
+        </span>
+      </a>
+      <nav class="main-nav" aria-label="主导航">
+        <a href="{{ url_for('index') }}" class="{% if active == 'home' %}active{% endif %}">今日日报</a>
+        <a href="{{ url_for('history') }}" class="{% if active == 'history' %}active{% endif %}">历史</a>
+        <a href="{{ url_for('sources') }}" class="{% if active == 'sources' %}active{% endif %}">订阅源</a>
+        <a href="{{ url_for('discover') }}" class="{% if active == 'discover' %}active{% endif %}">搜索公众号</a>
+        <a href="{{ url_for('wechat_page') }}" class="{% if active == 'wechat' %}active{% endif %}">微信读书</a>
+        <a href="{{ url_for('api_settings') }}" class="{% if active == 'api' %}active{% endif %}">API 设置</a>
+        <a href="{{ url_for('library') }}" class="{% if active == 'library' %}active{% endif %}">资料库</a>
+      </nav>
+      <div class="topbar-badge">桌面客户端</div>
+    </div>
+  </header>
+
+  <main class="container">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="flash-stack">
+          {% for category, message in messages %}
+            <div class="flash flash-{{ category }}">{{ message }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="site-footer">
+    <div>
+      <strong>PaperRadar</strong> · v{{ app_version }}
+      <span class="footer-sep">·</span>
+      只在本机运行，数据保存在 F:\PaperRadar
+    </div>
+    <div>
+      公众号原文、论文、项目链接均保留，摘要仅供参考，请以原文为准。
+    </div>
+  </footer>
+
+  <dialog id="accountProfile" class="account-profile" aria-labelledby="profileName">
+    <form method="dialog"><button type="submit" aria-label="关闭">×</button></form>
+    <span class="section-kicker">微信公众号</span>
+    <h2 id="profileName"></h2>
+    <img alt="公众号主页二维码" width="200" height="200">
+    <p>用微信扫一扫，或把链接发到微信里打开。</p>
+    <div class="item-actions">
+      <button type="button" class="btn btn-primary btn-small" data-copy-profile>复制主页链接</button>
+      <a class="btn btn-small btn-ghost" target="_blank" rel="noopener noreferrer">直接打开主页</a>
+    </div>
+    <input hidden readonly aria-label="公众号主页链接">
+  </dialog>
+
+  <aside class="pdf-pane" id="pdfPane" aria-hidden="true" hidden>
+    <div class="pdf-pane-head">
+      <div class="pdf-pane-title-wrap">
+        <span class="pdf-pane-kicker">PDF 阅读器</span>
+        <h2 id="pdfPaneTitle">论文 PDF</h2>
+      </div>
+      <button type="button" class="pdf-pane-close" id="pdfPaneClose" aria-label="关闭 PDF 阅读器并返回主界面" title="关闭">× 返回主界面</button>
+    </div>
+    <div class="pdf-pane-body">
+      <iframe id="pdfFrame" title="论文 PDF 阅读器"></iframe>
+    </div>
+  </aside>
+
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

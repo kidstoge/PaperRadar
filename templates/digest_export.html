@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PaperRadar 日报 · {{ date }}</title>
+  <style>
+    :root {
+      --ink: #111827;
+      --muted: #667085;
+      --line: #e5e7eb;
+      --paper: #f7f6f2;
+      --card: #ffffff;
+      --brand: #1d4ed8;
+      --brand-dark: #172554;
+      --soft: #eef2ff;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      font-family: "Segoe UI", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif;
+      background:
+        radial-gradient(1100px 500px at 90% -10%, rgba(37, 99, 235, .13), transparent 65%),
+        radial-gradient(800px 400px at -10% 20%, rgba(13, 148, 136, .08), transparent 60%),
+        var(--paper);
+      line-height: 1.72;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: var(--brand); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .page { max-width: 940px; margin: 0 auto; padding: 38px 24px 64px; }
+    .hero {
+      position: relative;
+      overflow: hidden;
+      border-radius: 24px;
+      padding: 34px 36px 30px;
+      color: #fff;
+      background: linear-gradient(130deg, #0b1220 0%, #172554 55%, #1e40af 100%);
+      box-shadow: 0 18px 50px rgba(23, 37, 84, .22);
+    }
+    .hero::after {
+      content: "";
+      position: absolute;
+      right: -90px;
+      top: -150px;
+      width: 360px;
+      height: 360px;
+      border-radius: 50%;
+      border: 1px solid rgba(255,255,255,.18);
+      box-shadow: 0 0 0 46px rgba(255,255,255,.04), 0 0 0 92px rgba(255,255,255,.035);
+      pointer-events: none;
+    }
+    .brand-row { display: flex; align-items: center; gap: 12px; margin-bottom: 22px; position: relative; z-index: 1; }
+    .brand-icon { width: 42px; height: 42px; border-radius: 12px; box-shadow: 0 6px 16px rgba(0,0,0,.25); }
+    .brand-name { font-size: 14px; letter-spacing: .16em; text-transform: uppercase; color: rgba(255,255,255,.72); font-weight: 600; }
+    .hero h1 { margin: 0 0 8px; font-size: 34px; line-height: 1.25; letter-spacing: -.02em; position: relative; z-index: 1; }
+    .hero .date { font-size: 15px; color: rgba(255,255,255,.68); position: relative; z-index: 1; }
+    .hero .tagline { margin: 20px 0 0; font-size: 15px; color: rgba(255,255,255,.8); max-width: 620px; position: relative; z-index: 1; }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin: 18px 0 30px;
+    }
+    .stat {
+      background: rgba(255,255,255,.82);
+      border: 1px solid rgba(255,255,255,.9);
+      box-shadow: 0 10px 30px rgba(15, 23, 42, .05);
+      border-radius: 16px;
+      padding: 16px 18px;
+      backdrop-filter: blur(8px);
+    }
+    .stat .num { display: block; font-size: 26px; font-weight: 750; letter-spacing: -.03em; color: var(--brand-dark); }
+    .stat .label { font-size: 12px; color: var(--muted); }
+    .note {
+      margin: -8px 0 28px;
+      font-size: 13px;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 18px;
+      align-items: center;
+    }
+    .ai-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border-radius: 999px;
+      padding: 4px 10px;
+      background: #ecfeff;
+      color: #0e7490;
+      border: 1px solid #bae6fd;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .section { margin-top: 34px; }
+    .section-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 14px; }
+    .section-head h2 { margin: 0; font-size: 21px; letter-spacing: -.01em; }
+    .section-head .count { color: var(--muted); font-size: 13px; }
+    .section-head .rule { flex: 1; height: 1px; background: var(--line); }
+    .card {
+      position: relative;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 24px 26px 22px 28px;
+      margin: 14px 0;
+      box-shadow: 0 8px 26px rgba(15, 23, 42, .035);
+    }
+    .card::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 20px;
+      bottom: 20px;
+      width: 3px;
+      border-radius: 0 4px 4px 0;
+      background: var(--accent, var(--brand));
+    }
+    .card-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 12px; color: var(--muted); margin-bottom: 9px; }
+    .source-pill { color: var(--brand-dark); background: var(--soft); border-radius: 999px; padding: 2px 9px; font-weight: 600; }
+    .card h3 { margin: 0 0 10px; font-size: 21px; line-height: 1.4; letter-spacing: -.01em; }
+    .card h3 a { color: var(--ink); }
+    .card h3 a:hover { color: var(--brand); }
+    .summary { margin: 0 0 12px; color: #253044; font-size: 15px; }
+    .tags { display: flex; flex-wrap: wrap; gap: 7px; margin: 0 0 16px; }
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      border-radius: 7px;
+      padding: 2px 8px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #475467;
+      background: #f2f4f7;
+      border: 1px solid #e4e7ec;
+    }
+    .tag.venue { color: #854d0e; background: #fefce8; border-color: #fde68a; }
+    .resource-list { margin: 0; padding: 0; list-style: none; border-top: 1px dashed var(--line); }
+    .resource {
+      padding: 13px 0 11px;
+      border-bottom: 1px dashed var(--line);
+    }
+    .resource:last-child { border-bottom: 0; padding-bottom: 0; }
+    .resource-head { display: flex; flex-wrap: wrap; gap: 7px 9px; align-items: baseline; }
+    .kind {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .04em;
+      text-transform: uppercase;
+      color: var(--accent, var(--brand));
+    }
+    .resource-title { font-weight: 650; font-size: 14px; color: #182230; }
+    .resource-details { color: var(--muted); font-size: 12px; }
+    .resource-links { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 7px; }
+    .rlink {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 9px;
+      border-radius: 7px;
+      border: 1px solid #dbe3f0;
+      background: #f8fafc;
+      font-size: 12px;
+      font-weight: 600;
+      color: #1d4ed8;
+    }
+    .rlink:hover { background: #eff6ff; text-decoration: none; border-color: #bfdbfe; }
+    .rlink.local { color: #0f766e; border-color: #cceee8; background: #f0fdfa; }
+    .rlink.local:hover { background: #ccfbf1; border-color: #99f6e4; }
+    .resource-summary { margin: 6px 0 0; color: #667085; font-size: 12.5px; }
+    .card-foot { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; font-size: 12px; color: var(--muted); }
+    .original-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid #cdd9ff;
+      background: #f3f6ff;
+      color: #1d4ed8;
+      border-radius: 9px;
+      padding: 6px 11px;
+      font-size: 12.5px;
+      font-weight: 650;
+    }
+    .original-btn:hover { text-decoration: none; background: #e8efff; }
+    .empty {
+      background: #fff;
+      border: 1px dashed #d0d5dd;
+      border-radius: 18px;
+      padding: 40px 24px;
+      text-align: center;
+      color: var(--muted);
+    }
+    .empty strong { display: block; color: #344054; font-size: 18px; margin-bottom: 6px; }
+    .footer { margin-top: 46px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12.5px; display: flex; flex-wrap: wrap; gap: 8px 18px; justify-content: space-between; }
+    .footer a { color: #475467; }
+    @media (max-width: 700px) {
+      .page { padding: 20px 14px 44px; }
+      .hero { padding: 26px 22px 24px; border-radius: 18px; }
+      .hero h1 { font-size: 27px; }
+      .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .card { padding: 20px 18px 18px 21px; border-radius: 15px; }
+      .card h3 { font-size: 18px; }
+    }
+    @media print {
+      body { background: #fff; }
+      .page { max-width: none; padding: 0; }
+      .hero { box-shadow: none; }
+      .card { break-inside: avoid; box-shadow: none; }
+      .original-btn, .rlink { border-color: #ccc; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="hero">
+      <div class="brand-row">
+        <img class="brand-icon" src="../static/icon.png" alt="PaperRadar">
+        <span class="brand-name">PaperRadar</span>
+      </div>
+      <h1>AI · 嵌入式 · FPGA<br>论文、开源项目与拓展阅读</h1>
+      <div class="date">{{ date }} ｜ 生成于 {{ generated_at }}</div>
+      <p class="tagline">从你关注的公众号里，挑出论文、开源项目、技术解读和实践文章。点标题回到公众号原文，点论文/项目链接追溯源头，已下载的 PDF、ZIP 和 README 也已附上本地直达入口。</p>
+    </header>
+
+    <section class="stats" aria-label="今日统计">
+      <div class="stat"><span class="num">{{ stats['items'] }}</span><span class="label">今日精选</span></div>
+      <div class="stat"><span class="num">{{ stats.papers }}</span><span class="label">论文</span></div>
+      <div class="stat"><span class="num">{{ stats.repos }}</span><span class="label">开源项目</span></div>
+      <div class="stat"><span class="num">{{ stats.downloaded }}</span><span class="label">本期已下载资源</span></div>
+    </section>
+
+    <div class="note">
+      <span>数据来源：你配置的公众号与公开 RSS</span>
+      <span>本期含 {{ stats.reading_items }} 篇拓展阅读，含教程、技术解读和行业动态</span>
+      {% if stats.ai_items %}
+      <span class="ai-badge">AI 摘要已启用 · {{ stats.ai_items }} 条由大模型生成</span>
+      {% else %}
+      <span>当前使用本地抽取式摘要，可在工具「API 设置」中接入 DeepSeek 等大模型</span>
+      {% endif %}
+    </div>
+
+    {% if empty %}
+    <div class="empty">
+      <strong>今天暂时没有新的推荐文章</strong>
+      可能原因：今天各公众号尚未更新相关文章，或首次抓取窗口内没有匹配内容。可以到本地工具中手动执行更新，或放宽回看时间。
+    </div>
+    {% endif %}
+
+    {% for group in groups %}
+    <section class="section" id="{{ group.key }}">
+      <div class="section-head">
+        <h2>{{ group.label }}</h2>
+        <span class="count">{{ group['items']|length }} 条</span>
+        <span class="rule"></span>
+      </div>
+      {% for item in group['items'] %}
+      <article class="card" style="--accent: {{ group.color }};">
+        <div class="card-meta">
+          <span class="source-pill">{{ item.source_name }}</span>
+    <span class="meta-pill">{{ item.category_short }}</span>
+          {% if item.published_display %}<span>{{ item.published_display }}</span>{% endif %}
+          {% if item.top_venue %}<span>{{ item.top_venue }}</span>{% endif %}
+          <span>匹配度 {{ "%.1f"|format(item.score) }}</span>
+        </div>
+        <h3>
+          {% if item.url %}<a href="{{ item.url }}" target="_blank" rel="noopener noreferrer">{{ item.title }}</a>{% else %}{{ item.title }}{% endif %}
+        </h3>
+        <p class="summary">{{ item.summary }}</p>
+        {% if item.tags %}
+        <div class="tags">
+          {% for tag in item.tags %}
+          <span class="tag{% if '20' in tag and tag[:4].isupper() %} venue{% endif %}">{{ tag }}</span>
+          {% endfor %}
+        </div>
+        {% endif %}
+        {% if item.resources %}
+        <ul class="resource-list">
+          {% for resource in item.resources %}
+          <li class="resource">
+            <div class="resource-head">
+              <span class="kind">{{ resource.kind_label }}</span>
+              <span class="resource-title">{{ resource.title }}</span>
+              {% if resource.details %}<span class="resource-details">{{ resource.details }}</span>{% endif %}
+            </div>
+            <div class="resource-links">
+              {% for link in resource.links %}
+              <a class="rlink{% if link.local %} local{% endif %}" href="{{ link.href }}"{% if not link.local %} target="_blank" rel="noopener noreferrer"{% endif %}>{{ link.label }}</a>
+              {% endfor %}
+            </div>
+            {% if resource.summary %}
+            <p class="resource-summary">{{ resource.summary }}</p>
+            {% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+        <div class="card-foot">
+          {% if item.url %}
+          <a class="original-btn" href="{{ item.url }}" target="_blank" rel="noopener noreferrer">打开公众号原文 →</a>
+          {% endif %}
+          {% if item.profile_url %}
+          <a href="{{ item.profile_url }}" target="_blank" rel="noopener noreferrer">公众号主页（微信内打开）</a>
+          {% endif %}
+          {% if item.local_article_link %}
+          <a href="{{ item.local_article_link }}">本地正文快照</a>
+          {% endif %}
+          <span>{% if item.summary_source == 'ai' %}大模型摘要{% else %}本地摘要{% endif %}</span>
+        </div>
+      </article>
+      {% endfor %}
+    </section>
+    {% endfor %}
+
+    <footer class="footer">
+      <div>
+        <strong>PaperRadar</strong> ·
+        桌面客户端导出版
+      </div>
+      <div>生成于 {{ generated_at }} ｜ 摘要用于快速筛选，请以原文与论文为准</div>
+    </footer>
+  </main>
+</body>
+</html>

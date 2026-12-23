@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}{{ item.title }} · PaperRadar{% endblock %}
+{% block content %}
+{% from "_profile.html" import profile %}
+<div class="page-head">
+  <div>
+    <a class="back-link" href="{{ url_for('index') }}?date={{ item.digest_date }}">← 返回 {{ item.digest_date }} 日报</a>
+    <span class="section-kicker">ARTICLE</span>
+    <h1>{{ item.title }}</h1>
+    <div class="page-meta">
+      <span class="source-pill">{{ item.source_name }}</span>
+      {{ profile(item.source_name, item.profile_url) }}
+      {% if item.published_display %}<span>{{ item.published_display }}</span>{% endif %}
+      {% if item.top_venue %}<span class="venue-pill">{{ item.top_venue }}</span>{% endif %}
+      <span class="score-pill">匹配度 {{ "%.1f"|format(item.score) }}</span>
+      <span class="score-pill">分类 {{ item.category_label }}</span>
+    </div>
+  </div>
+</div>
+
+<section class="panel detail-summary-panel">
+  <div class="panel-head">
+    <h2>简短摘要</h2>
+    <span class="mini-pill">{% if item.summary_source == 'ai' %}大模型生成{% else %}本地抽取{% endif %}</span>
+  </div>
+  <p class="lead-copy">{{ item.summary }}</p>
+  {% if item.tags %}
+  <div class="tags">
+    {% for tag in item.tags %}<span class="tag{% if tag == item.top_venue %} venue{% endif %}">{{ tag }}</span>{% endfor %}
+  </div>
+  {% endif %}
+  <div class="item-actions">
+    {% if item.url %}
+    <a class="btn btn-small btn-primary" href="{{ item.url }}" target="_blank" rel="noopener noreferrer">打开公众号原文</a>
+    {% endif %}
+    {% if item.local_article_link %}
+    <a class="btn btn-small btn-ghost" href="{{ item.local_article_link }}">本地正文快照</a>
+    {% endif %}
+  </div>
+  {% if item.error %}
+  <p class="hint detail-warning">抓取提示：{{ item.error }}</p>
+  {% endif %}
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2>论文与项目</h2>
+    <span class="mini-pill">{{ item.resources|length }} 个资源</span>
+  </div>
+  {% if item.resources %}
+  <div class="resource-list">
+    {% for resource in item.resources %}
+    <div class="resource-row">
+      <div class="resource-head">
+        <span class="resource-kind kind-{{ resource.kind }}">{{ resource.kind_label }}</span>
+        <span class="resource-title">{{ resource.title }}</span>
+        {% if resource.details %}<span class="resource-details">{{ resource.details }}</span>{% endif %}
+      </div>
+      <div class="resource-links">
+        {% if resource.file_status %}<span class="meta-pill">{{ resource.file_status }}</span>{% endif %}
+        {% if resource.reader_url %}
+        <button type="button" class="rlink reader-link" data-pdf-reader data-pdf-src="{{ resource.reader_url }}" data-pdf-title="{{ resource.title }}">右侧阅读 PDF</button>
+        {% endif %}
+        {% for link in resource.links %}
+        <a class="rlink{% if link.local %} local{% endif %}" href="{{ link.href }}"{% if not link.local %} target="_blank" rel="noopener noreferrer"{% elif link.label == '本地 PDF' %} data-open-local-pdf data-local-path="{{ link.path }}" title="用本地 PDF 阅读工具（如 WPS）打开"{% endif %}>{{ link.label }}</a>
+        {% endfor %}
+      </div>
+      {% if resource.summary %}
+      <p class="resource-summary resource-summary-full">{{ resource.summary }}</p>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="hint">没有追踪到可下载的论文或 GitHub 项目。{% if item.url %}可以打开公众号原文查看。{% endif %}</p>
+  {% endif %}
+</section>
+
+{% if item.article_text %}
+<section class="panel prose-panel">
+  <div class="panel-head">
+    <h2>正文节选</h2>
+    <span class="mini-pill">本地缓存</span>
+  </div>
+  <details class="article-details" open>
+    <summary>展开 / 收起正文节选</summary>
+    <div class="article-excerpt">{{ item.article_text[:5000] }}{% if item.article_text|length > 5000 %}…{% endif %}</div>
+  </details>
+</section>
+{% endif %}
+
+<p class="back-bottom"><a class="btn btn-ghost" href="{{ url_for('index') }}?date={{ item.digest_date }}">← 返回 {{ item.digest_date }} 日报</a></p>
+{% endblock %}

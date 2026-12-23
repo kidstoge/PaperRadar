@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} · 资料库 · PaperRadar{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <a class="back-link" href="{{ back_url }}">← {{ back_label }}</a>
+    <span class="section-kicker">LOCAL FILE</span>
+    <h1>{{ title }}</h1>
+    <p class="page-sub">{{ filename }} · {{ size_display }}</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-ghost btn-small" href="{{ file_url }}">打开原文件</a>
+  </div>
+</div>
+
+<section class="panel library-file-panel">
+  <pre class="library-file-body">{{ content }}</pre>
+</section>
+
+<p class="back-bottom">
+  <a class="btn btn-ghost" href="{{ back_url }}">← {{ back_label }}</a>
+</p>
+{% endblock %}

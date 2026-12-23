@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}资料库 · PaperRadar{% endblock %}
+{% block content %}
+{% set kind_labels = {'paper': '论文', 'repo': '开源项目', 'pdf': 'PDF', 'project': '项目主页'} %}
+<div class="page-head">
+  <div>
+    <span class="section-kicker">LIBRARY</span>
+    <h1>资料库</h1>
+    <p class="page-sub">所有已追踪到的论文、仓库与文件都汇总在这里。论文链接可回溯原文，下载成功的 PDF、ZIP、README 可直接打开。</p>
+  </div>
+  <div class="page-actions">
+    <span class="stat-chip">当前结果已下载 PDF / ZIP {{ downloads }} 个</span>
+  </div>
+</div>
+
+<nav class="filter-tabs" aria-label="资料类型">
+  <a href="{{ url_for('library') }}" class="{% if not kind %}active{% endif %}">全部 <span>{{ counts.get('paper', 0) + counts.get('repo', 0) + counts.get('pdf', 0) + counts.get('project', 0) }}</span></a>
+  <a href="{{ url_for('library', kind='paper') }}" class="{% if kind == 'paper' %}active{% endif %}">论文 <span>{{ counts.get('paper', 0) }}</span></a>
+  <a href="{{ url_for('library', kind='repo') }}" class="{% if kind == 'repo' %}active{% endif %}">开源项目 <span>{{ counts.get('repo', 0) }}</span></a>
+  <a href="{{ url_for('library', kind='pdf') }}" class="{% if kind == 'pdf' %}active{% endif %}">PDF <span>{{ counts.get('pdf', 0) }}</span></a>
+  <a href="{{ url_for('library', kind='project') }}" class="{% if kind == 'project' %}active{% endif %}">项目主页 <span>{{ counts.get('project', 0) }}</span></a>
+</nav>
+
+<form class="search-row" method="get" action="{{ url_for('library') }}">
+  {% if kind %}<input type="hidden" name="kind" value="{{ kind }}">{% endif %}
+  <input type="search" name="q" value="{{ query }}" placeholder="搜索论文标题、项目名或描述…">
+  <button class="btn btn-ghost" type="submit">搜索</button>
+  {% if query or kind %}<a class="text-link" href="{{ url_for('library') }}">清空</a>{% endif %}
+</form>
+
+{% if resources %}
+<section class="library-list">
+  {% for res in resources %}
+  <article class="library-card">
+    <div class="library-top">
+      <span class="resource-kind kind-{{ res.kind }}">{{ kind_labels.get(res.kind, res.kind) }}</span>
+      {% if res.meta.get('venue') %}<span class="venue-pill">{{ res.meta.get('venue') }}</span>{% endif %}
+      {% if res.kind == 'repo' and res.meta.get('stars') %}<span class="meta-pill">★ {{ "{:,}".format(res.meta.get('stars')) }}</span>{% endif %}
+      {% if res.meta.get('language') %}<span class="meta-pill">{{ res.meta.get('language') }}</span>{% endif %}
+    </div>
+    <h2>
+      {% if res.url %}<a href="{{ res.url }}" target="_blank" rel="noopener noreferrer">{{ res.title or res.url }}</a>{% else %}{{ res.title }}{% endif %}
+    </h2>
+    {% if res.summary %}<p class="library-summary">{{ res.summary }}</p>{% endif %}
+    <div class="library-actions">
+      {% if res.reader_url %}
+      <button type="button" class="rlink reader-link" data-pdf-reader data-pdf-src="{{ res.reader_url }}" data-pdf-title="{{ res.title or '论文 PDF' }}">右侧阅读 PDF</button>
+      {% endif %}
+      {% if res.url %}<a class="rlink" href="{{ res.url }}" target="_blank" rel="noopener noreferrer">打开原文</a>{% endif %}
+      {% for link in res.links if link.local %}<a class="rlink local" href="{{ link.href }}"{% if link.label == '本地 PDF' %} data-open-local-pdf data-local-path="{{ link.path }}" title="用本地 PDF 阅读工具（如 WPS）打开"{% endif %}>{{ link.label }}</a>{% endfor %}
+      {% if res.file_status %}<span class="meta-pill">{{ res.file_status }}</span>{% endif %}
+      <span class="library-date">{{ res.fetched_at }}</span>
+    </div>
+  </article>
+  {% endfor %}
+</section>
+{% else %}
+<div class="empty-state">
+  <div class="empty-art">◎</div>
+  <strong>{% if query %}没有匹配的资源{% else %}资料库还是空的{% endif %}</strong>
+  <p>抓取到包含论文或开源项目链接的文章后，资源会自动出现在这里。</p>
+</div>
+{% endif %}
+{% endblock %}

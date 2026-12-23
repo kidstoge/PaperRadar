@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}页面不存在 · PaperRadar{% endblock %}
+{% block content %}
+<div class="empty-state empty-state-lg">
+  <div class="empty-art">404</div>
+  <strong>这个页面不存在</strong>
+  <p>链接可能已经失效，或文章已被删除。</p>
+  <a class="btn btn-primary" href="{{ url_for('index') }}">返回今日日报</a>
+</div>
+{% endblock %}

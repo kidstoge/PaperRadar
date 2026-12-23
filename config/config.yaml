@@ -1,0 +1,54 @@
+# PaperRadar 全局配置
+# 修改后重启 Web 服务或重新执行 radar.py run 生效。
+
+app:
+  name: "PaperRadar"
+  display_name: "PaperRadar"
+  tagline: "AI · 嵌入式 · FPGA 科研与开源项目日报"
+  host: "127.0.0.1"
+  port: 8765
+
+fetch:
+  timeout_seconds: 25
+  user_agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+  # 抓取窗口：首次运行/新增源默认回看 7 天，之后每天回看 48 小时
+  initial_lookback_hours: 168
+  lookback_hours: 48
+  # 每次运行最多分析的条目数
+  max_articles_per_run: 80
+  # 每篇文章最多追踪几个外部链接
+  max_links_per_article: 8
+  # 每次运行最多下载的资源数（论文 PDF、仓库 ZIP、外部 PDF 合计）
+  max_downloads_per_run: 20
+  # 单个 PDF 的最大体积（MB）
+  max_pdf_mb: 30
+  # 单个 GitHub 仓库 ZIP 的最大体积（MB），超过只保存 README 和元数据
+  max_repo_mb: 200
+  download_papers: true
+  download_repos: true
+  # 下载仓库时同时保存 README
+  save_repo_readme: true
+  # 微信读书 / 公众号页面的请求最小间隔（秒），请勿改得太小
+  weread_min_interval_seconds: 0.9
+  article_min_interval_seconds: 1.5
+  http_min_interval_seconds: 0.8
+
+digest:
+  # 首页与每日日报的最多展示条数，0 表示不限
+  max_items: 0
+  # 每个分类最多展示的条数，0 表示不限
+  max_items_per_category: 0
+  # 低于该分数的文章不进入日报（仍保留在数据库中）
+  min_score: 2
+
+# 可选：大模型 API，用于文章摘要润色与要点提炼
+# 推荐在 Web 的「API 设置」页面填写 Key；这里是不含密钥的默认配置。
+# 支持协议：openai_compatible / anthropic / gemini / ollama
+llm:
+  enabled: false
+  protocol: "openai_compatible"
+  base_url: "https://api.deepseek.com"
+  model: "deepseek-chat"
+  api_key_env: "DEEPSEEK_API_KEY"
+  timeout_seconds: 90
+  max_calls_per_run: 20

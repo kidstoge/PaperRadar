@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+{% block title %}订阅源 · PaperRadar{% endblock %}
+{% block content %}
+{% from "_profile.html" import profile %}
+<div class="page-head">
+  <div>
+    <span class="section-kicker">SOURCES</span>
+    <h1>订阅源</h1>
+    <p class="page-sub">监控 {{ overview.total }} 个公众号：{{ overview.rss }} 个公开 RSS，{{ overview.weread }} 个微信读书接入。已启用 {{ overview.enabled }} 个，已绑定 {{ overview.bound }} 个。</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-primary" href="{{ url_for('discover') }}">搜索并添加公众号</a>
+    <a class="btn btn-ghost" href="{{ url_for('wechat_page') }}">微信读书扫码</a>
+  </div>
+</div>
+
+{% if not wechat %}
+<div class="callout callout-warn">
+  <div>
+    <strong>还没有连接微信读书</strong>
+    <p>没有扫码时，微信读书接入的 {{ overview.weread }} 个公众号无法自动同步；公开 RSS 源不受影响。</p>
+  </div>
+  <a class="btn btn-small btn-primary" href="{{ url_for('wechat_page') }}">去扫码</a>
+</div>
+{% else %}
+<div class="callout callout-ok">
+  <div>
+    <strong>微信读书已连接：{{ wechat.name or wechat.vid }}</strong>
+    <p>凭证保存在本机 data/weread_credentials.json。未绑定的公众号请在下方粘贴任意一篇历史文章链接。</p>
+  </div>
+  <a class="btn btn-small btn-ghost" href="{{ url_for('wechat_page') }}">管理登录</a>
+</div>
+{% endif %}
+
+<p class="run-hint">最近运行 · {{ (latest.started_at or '')[:19]|replace('T', ' ') }} · {{ latest.message }}</p>
+<section class="source-list">
+  {% for acc in accounts %}
+  <article class="source-card {% if not acc.enabled %}is-disabled{% endif %}">
+    <div class="source-main">
+      <div class="source-title-line">
+        <h2>{{ acc.name }}</h2>
+        <span class="source-category cat-{{ acc.category }}">{{ acc.category_label }}</span>
+        {{ profile(acc.name, acc.profile_url) }}
+        <span class="source-provider">{{ acc.provider_label }}</span>
+        <span class="status-pill {% if acc.enabled %}enabled{% else %}disabled{% endif %}">{{ '启用中' if acc.enabled else '已停用' }}</span>
+      </div>
+      <div class="source-meta">
+        <strong class="source-result">{{ acc.last_result }}</strong>
+        <span>已收录 {{ acc.article_count }} 篇</span>
+        <span>权重 {{ acc.weight }}</span>
+        {% if acc.tags %}
+        <span class="source-tag-list">{% for tag in acc.tags %}<span class="tag">{{ tag }}</span>{% endfor %}</span>
+        {% endif %}
+      </div>
+      {% if acc.provider == 'rss' %}
+      <p class="source-url">{{ acc.feed_url }}</p>
+      {% elif acc.provider == 'weread' %}
+        {% if acc.weread_book_id %}
+        <div class="bound-line">
+          <span class="bound-ok">已绑定</span> {{ acc.weread_book_id }}
+          <details class="rebind">
+            <summary>重新绑定</summary>
+            <form method="post" action="{{ url_for('bind_source', account_id=acc.id) }}" class="bind-form">
+              <input type="url" name="article_url" placeholder="粘贴该公众号任意一篇文章链接" required>
+              <button class="btn btn-small btn-ghost" type="submit">识别并绑定</button>
+            </form>
+          </details>
+        </div>
+        {% else %}
+        <div class="bind-box">
+          <div class="bind-note">
+            <strong>还没有绑定文章链接</strong>
+            <span>在微信里打开该公众号任意一篇文章，点右上角“…”→“复制链接”，粘贴到这里即可识别。</span>
+          </div>
+          <form method="post" action="{{ url_for('bind_source', account_id=acc.id) }}" class="bind-form">
+            <input type="url" name="article_url" placeholder="https://mp.weixin.qq.com/s/..." required>
+            <button class="btn btn-small btn-primary" type="submit">识别并绑定</button>
+          </form>
+        </div>
+        {% endif %}
+      {% endif %}
+    </div>
+    <div class="source-actions">
+      <form method="post" action="{{ url_for('toggle_source', account_id=acc.id) }}">
+        <button class="btn btn-small {% if acc.enabled %}btn-ghost{% else %}btn-primary{% endif %}" type="submit">{{ '停用' if acc.enabled else '启用' }}</button>
+      </form>
+      <form method="post" action="{{ url_for('delete_source', account_id=acc.id) }}" onsubmit='return confirm("确认删除订阅源 " + {{ acc.name|tojson }} + "？已抓取的文章不会删除。");'>
+        <button class="btn btn-small btn-danger" type="submit">删除</button>
+      </form>
+    </div>
+  </article>
+  {% endfor %}
+</section>
+
+<details class="panel add-source-panel">
+  <summary><span>＋ 添加公众号</span><small>支持公开 RSS 或微信读书接入</small></summary>
+  <form method="post" action="{{ url_for('add_source') }}" class="add-source-form">
+    <div class="form-grid">
+      <label class="field">
+        <span>公众号名称</span>
+        <input type="text" name="name" required placeholder="例如：机器之心">
+      </label>
+      <label class="field">
+        <span>分类</span>
+        <select name="category">
+          {% for c in category_order %}<option value="{{ c }}">{{ category_labels[c] }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="field">
+        <span>接入方式</span>
+        <select name="provider" id="providerSelect">
+          <option value="rss">公开 RSS</option>
+          <option value="weread">微信读书接入</option>
+        </select>
+      </label>
+      <label class="field">
+        <span>权重</span>
+        <input type="number" name="weight" min="0.1" max="2" step="0.1" value="1.0">
+      </label>
+    </div>
+    <div class="form-grid">
+      <label class="field field-wide" data-provider="rss">
+        <span>RSS 地址</span>
+        <input type="url" name="feed_url" placeholder="https://example.com/feed.xml">
+      </label>
+      <label class="field field-wide" data-provider="weread">
+        <span>微信读书 ID（可稍后绑定）</span>
+        <input type="text" name="weread_book_id" placeholder="MP_WXS_123456">
+      </label>
+      <label class="field field-wide">
+        <span>主页（可选）</span>
+        <input type="url" name="homepage" placeholder="https://…">
+      </label>
+      <label class="field field-wide">
+        <span>标签（逗号分隔，可选）</span>
+        <input type="text" name="tags" placeholder="论文, 开源">
+      </label>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit">保存订阅源</button>
+      <span class="hint">新添加的公众号默认启用；RSS 需要能正常访问，微信读书账号需要先完成扫码登录。</span>
+    </div>
+  </form>
+</details>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  const select = document.getElementById('providerSelect');
+  if (!select) return;
+  const rssFields = document.querySelectorAll('[data-provider="rss"]');
+  const wechatFields = document.querySelectorAll('[data-provider="weread"]');
+  function sync() {
+    const isRss = select.value === 'rss';
+    rssFields.forEach(el => el.style.display = isRss ? '' : 'none');
+    wechatFields.forEach(el => el.style.display = isRss ? 'none' : '');
+  }
+  select.addEventListener('change', sync);
+  sync();
+})();
+</script>
+{% endblock %}

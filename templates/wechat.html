@@ -1,0 +1,229 @@
+{% extends "base.html" %}
+{% block title %}微信读书扫码 · PaperRadar{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <span class="section-kicker">WECHAT READING</span>
+    <h1>扫码接入微信读书</h1>
+    <p class="page-sub">用手机微信扫一次码，工具就能读取已绑定公众号的文章目录。无需公众号后台，也不会读取聊天或关注列表。</p>
+  </div>
+</div>
+
+<div class="wechat-layout">
+  <section class="panel qr-panel">
+    <div class="login-card" id="loginCard" {% if not login_info %}hidden{% endif %}>
+      <div class="login-icon">✓</div>
+      <div class="login-copy">
+        <span class="section-kicker">CONNECTED</span>
+        <h2>微信读书已连接</h2>
+        <p>当前账号：<strong id="loginName">{{ login_info.name if login_info else '' }}</strong><span class="mutual">凭证只保存在本机。</span></p>
+      </div>
+    </div>
+
+    <div class="qr-login" id="qrLogin" {% if login_info %}hidden{% endif %}>
+      <div class="qr-head">
+        <span class="section-kicker">CONNECT</span>
+        <h2>用微信扫码登录微信读书</h2>
+        <p>点击生成二维码，然后打开手机微信扫一扫。二维码 5 分钟内有效。</p>
+      </div>
+      <div class="qr-stage" id="qrStage">
+        <div class="qr-placeholder" id="qrPlaceholder">
+          <span class="qr-mark">⌁</span>
+          <span>二维码会显示在这里</span>
+        </div>
+        <img id="qrImg" alt="微信读书登录二维码" hidden>
+      </div>
+      <div class="qr-message" id="qrMessage">点击下方按钮生成登录二维码</div>
+      <div class="qr-actions">
+        <button class="btn btn-primary" id="startBtn" type="button">生成二维码</button>
+        <button class="btn btn-ghost" id="cancelBtn" type="button" hidden>取消</button>
+      </div>
+    </div>
+
+    <div class="login-actions">
+      <a class="btn btn-small btn-primary" href="{{ url_for('sources') }}">去绑定公众号</a>
+      <button class="btn btn-small btn-ghost" id="logoutBtn" type="button" {% if not login_info %}hidden{% endif %}>退出微信读书</button>
+    </div>
+  </section>
+
+  <aside class="guide-panel">
+    <div class="panel">
+      <span class="section-kicker">HOW IT WORKS</span>
+      <h2>接入步骤</h2>
+      <ol class="steps-list">
+        <li><span class="step-num">1</span><div><strong>生成二维码</strong><p>点击左侧按钮，二维码由微信读书官方登录页面生成。</p></div></li>
+        <li><span class="step-num">2</span><div><strong>手机微信扫码</strong><p>扫描后按手机提示确认登录微信读书。这一步不需要公众号管理员权限。</p></div></li>
+        <li><span class="step-num">3</span><div><strong>绑定公众号</strong><p>进入“订阅源”，给尚未绑定的公众号粘贴任意一篇历史文章链接，工具会自动识别公众号 ID。</p></div></li>
+        <li><span class="step-num">4</span><div><strong>回到首页更新</strong><p>之后每次更新会自动拉取这些公众号的新文章，并追踪论文与 GitHub 项目。</p></div></li>
+      </ol>
+    </div>
+    <div class="panel panel-tint">
+      <h3>安全与频率</h3>
+      <ul class="note-list">
+        <li>扫码连接的是<strong>微信读书</strong>，不是微信聊天；工具不会读取你的聊天记录、通讯录或关注列表。</li>
+        <li>登录凭证只保存在本机 <code>data/weread_credentials.json</code>，不会上传到任何服务器。</li>
+        <li>这是第三方接口，存在限频与失效风险。请控制更新频率；遇到“操作频繁/环境异常”时请等待，不要反复重试。</li>
+        <li>绑定某个公众号只需要一篇文章链接，工具会从中解析公众号 ID。</li>
+      </ul>
+    </div>
+  </aside>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const loginCard = document.getElementById('loginCard');
+  const loginName = document.getElementById('loginName');
+  const qrLogin = document.getElementById('qrLogin');
+  const logoutBtn = document.getElementById('logoutBtn');
+  const startBtn = document.getElementById('startBtn');
+  const cancelBtn = document.getElementById('cancelBtn');
+  const qrImg = document.getElementById('qrImg');
+  const qrPlaceholder = document.getElementById('qrPlaceholder');
+  const qrMessage = document.getElementById('qrMessage');
+  const ACTIVE = new Set(['requesting', 'waiting', 'scanned', 'exchanging', 'initializing']);
+  let timer = null;
+  let currentQr = '';
+
+  function stopPolling() {
+    if (timer) {
+      clearTimeout(timer);
+      timer = null;
+    }
+  }
+
+  function renderLogin(login) {
+    if (login) {
+      loginCard.hidden = false;
+      qrLogin.hidden = true;
+      logoutBtn.hidden = false;
+      loginName.textContent = login.name || login.vid || '已连接';
+    } else {
+      loginCard.hidden = true;
+      qrLogin.hidden = false;
+      logoutBtn.hidden = true;
+    }
+  }
+
+  function renderSession(session) {
+    if (!session) return;
+    const active = ACTIVE.has(session.status);
+    const qr = session.qr || '';
+    if (qr && qr !== currentQr) {
+      currentQr = qr;
+      qrImg.src = qr;
+      qrImg.hidden = false;
+      qrPlaceholder.hidden = true;
+    }
+    if (session.status === 'requesting') {
+      qrMessage.textContent = '正在生成二维码…';
+    } else if (session.status === 'waiting') {
+      qrMessage.textContent = '请用手机微信扫码，并在手机上确认登录';
+    } else if (session.status === 'scanned') {
+      qrMessage.textContent = '已扫码，请在手机上确认登录';
+    } else if (session.status === 'exchanging' || session.status === 'initializing') {
+      qrMessage.textContent = session.message || '登录成功，正在建立会话…';
+    } else if (session.status === 'success') {
+      qrMessage.textContent = '登录成功';
+    } else if (session.message) {
+      qrMessage.textContent = session.message;
+    }
+    startBtn.disabled = active;
+    startBtn.textContent = active ? '等待扫码…' : (session.status === 'idle' && !qr ? '生成二维码' : '重新生成二维码');
+    cancelBtn.hidden = !active;
+  }
+
+  async function fetchStatus() {
+    try {
+      const response = await fetch('/api/weread/status', { headers: { 'Accept': 'application/json' } });
+      const data = await response.json();
+      renderLogin(data.login);
+      if (data.session) {
+        renderSession(data.session);
+        if (data.login) {
+          stopPolling();
+        } else if (ACTIVE.has(data.session.status)) {
+          startPolling();
+        }
+      }
+    } catch (error) {
+      qrMessage.textContent = '无法读取登录状态：' + error.message;
+    }
+  }
+
+  function startPolling() {
+    stopPolling();
+    timer = setTimeout(async () => {
+      try {
+        const response = await fetch('/api/weread/status', { headers: { 'Accept': 'application/json' } });
+        const data = await response.json();
+        renderLogin(data.login);
+        if (data.login) {
+          renderSession(data.session || { status: 'success' });
+          stopPolling();
+          setTimeout(() => window.location.reload(), 900);
+          return;
+        }
+        if (data.session) {
+          renderSession(data.session);
+          if (ACTIVE.has(data.session.status)) {
+            startPolling();
+          }
+        }
+      } catch (error) {
+        startPolling();
+      }
+    }, 1500);
+  }
+
+  startBtn.addEventListener('click', async () => {
+    startBtn.disabled = true;
+    startBtn.textContent = '生成中…';
+    currentQr = '';
+    qrImg.hidden = true;
+    qrPlaceholder.hidden = false;
+    qrPlaceholder.innerHTML = '<span class="qr-mark">⌁</span><span>正在生成二维码…</span>';
+    qrMessage.textContent = '正在向微信申请登录二维码';
+    try {
+      const response = await postLocal('/api/weread/qr/start', { method: 'POST', headers: { 'Accept': 'application/json' } });
+      const data = await response.json();
+      if (data.session) {
+        renderSession(data.session);
+        if (ACTIVE.has(data.session.status)) startPolling();
+      }
+    } catch (error) {
+      startBtn.disabled = false;
+      startBtn.textContent = '生成二维码';
+      qrMessage.textContent = '生成失败：' + error.message;
+    }
+  });
+
+  cancelBtn.addEventListener('click', async () => {
+    try {
+      await postLocal('/api/weread/qr/cancel', { method: 'POST', headers: { 'Accept': 'application/json' } });
+    } catch (error) {}
+    stopPolling();
+    currentQr = '';
+    qrImg.hidden = true;
+    qrImg.removeAttribute('src');
+    qrPlaceholder.hidden = false;
+    qrPlaceholder.innerHTML = '<span class="qr-mark">⌁</span><span>二维码会显示在这里</span>';
+    qrMessage.textContent = '已取消扫码';
+    startBtn.disabled = false;
+    startBtn.textContent = '生成二维码';
+    cancelBtn.hidden = true;
+  });
+
+  logoutBtn.addEventListener('click', async () => {
+    if (!window.confirm('确认退出微信读书登录？')) return;
+    try {
+      await postLocal('/api/weread/logout', { method: 'POST', headers: { 'Accept': 'application/json' } });
+    } catch (error) {}
+    window.location.reload();
+  });
+
+  fetchStatus();
+})();
+</script>
+{% endblock %}

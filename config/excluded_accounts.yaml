@@ -1,0 +1,36 @@
+# 已识别但不纳入监控的公众号（保留记录，便于以后调整）
+excluded:
+  - name: 大学生FPGA创新设计竞赛
+    reason: 竞赛信息，按要求排除
+  - name: 嵌入式芯片与系统设计竞赛
+    reason: 竞赛信息，按要求排除
+  - name: ArthurAI
+    reason: 与顶会论文/开源项目目标弱相关，按要求排除
+  - name: AutoDL算力云
+    reason: 以算力产品/教程为主，按要求排除
+  - name: 科学数据之美
+    reason: 与目标弱相关，按要求排除
+  - name: 柳叶方舟
+    reason: 与目标弱相关，按要求排除
+  - name: 淘个代码
+    reason: 代码分享账号，与顶会论文/开源项目目标弱相关，按要求排除
+  - name: 射频硬件前线
+    reason: 与目标弱相关，按要求排除
+  - name: 电子工程世界活动汇
+    reason: 活动/福利信息为主，不纳入
+  - name: 人民日报
+    reason: 综合新闻，不纳入
+  - name: 大唐芙蓉园
+    reason: 非技术内容
+  - name: 大众点评
+    reason: 非技术内容
+  - name: 电子课本网
+    reason: 非技术内容
+  - name: 提瓦特小助手
+    reason: 非技术内容
+  - name: 对策府库
+    reason: 非技术内容
+  - name: 多多买菜代收点
+    reason: 非技术内容
+  - name: 爱查分系统
+    reason: 非技术内容
